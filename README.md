@@ -1,0 +1,2 @@
+# Campus_Resource-Platform
+校园学习资源使用分析与智能问答平台，包含数据采集、时序预测、RAG智能问答与Streamlit可视化系统
