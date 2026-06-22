@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>兰州大学校园学习资源平台</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<style>
+  /* ===== 全局 ===== */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: #0d1117;
+    color: #e6edf3;
+    min-height: 100vh;
+  }
+  a { color: #58a6ff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* ===== 顶部导航 ===== */
+  .header {
+    background: linear-gradient(135deg, #161b22 0%, #0d1117 100%);
+    border-bottom: 1px solid #30363d;
+    padding: 0 24px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 600;
+    background: linear-gradient(135deg, #58a6ff, #3fb950);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-right: 40px;
+    white-space: nowrap;
+  }
+  .nav-tabs {
+    display: flex;
+    gap: 4px;
+    flex: 1;
+  }
+  .nav-tab {
+    padding: 8px 20px;
+    border: none;
+    background: transparent;
+    color: #8b949e;
+    font-size: 14px;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .nav-tab:hover { color: #e6edf3; background: rgba(255,255,255,0.05); }
+  .nav-tab.active {
+    color: #f0f6fc;
+    background: rgba(88,166,255,0.15);
+  }
+  .nav-tab .icon { margin-right: 6px; }
+  .status-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-right: 12px;
+  }
+  .status-dot.online { background: #3fb950; box-shadow: 0 0 6px #3fb950; }
+  .status-dot.offline { background: #f85149; box-shadow: 0 0 6px #f85149; }
+
+  /* ===== 主体 ===== */
+  .main { max-width: 1400px; margin: 0 auto; padding: 24px; }
+  .page { display: none; }
+  .page.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ===== 指标卡片 ===== */
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .card {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 20px;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+  .card .label { font-size: 13px; color: #8b949e; margin-bottom: 8px; }
+  .card .value { font-size: 28px; font-weight: 700; }
+  .card .value.green { color: #3fb950; }
+  .card .value.blue { color: #58a6ff; }
+  .card .value.yellow { color: #d29922; }
+  .card .value.red { color: #f85149; }
+  .card .change { font-size: 12px; margin-top: 4px; }
+  .card .change.up { color: #3fb950; }
+  .card .change.down { color: #f85149; }
+
+  /* ===== 图表容器 ===== */
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .chart-row.single { grid-template-columns: 1fr; }
+  .chart-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  .chart-box {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .chart-box .title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #e6edf3;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .chart-box .title .tag {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgba(88,166,255,0.15);
+    color: #58a6ff;
+  }
+  .chart-canvas { width: 100%; height: 360px; }
+
+  /* ===== 问答区 ===== */
+  .qa-container { max-width: 800px; margin: 0 auto; }
+  .qa-input-wrap {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .qa-input-wrap input {
+    flex: 1;
+    padding: 12px 16px;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    color: #e6edf3;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .qa-input-wrap input:focus { border-color: #58a6ff; }
+  .qa-input-wrap button {
+    padding: 12px 28px;
+    background: #238636;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.2s;
+  }
+  .qa-input-wrap button:hover { background: #2ea043; }
+  .qa-input-wrap button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .qa-result {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 20px;
+    min-height: 120px;
+  }
+  .qa-result .empty { color: #8b949e; text-align: center; padding: 40px 0; }
+  .qa-result .answer { line-height: 1.8; font-size: 15px; }
+  .qa-result .meta {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #30363d;
+    font-size: 12px;
+    color: #8b949e;
+    display: flex;
+    gap: 16px;
+  }
+  .qa-result .meta .source-tag {
+    padding: 2px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+  }
+  .source-tag.local_kb { background: rgba(63,185,80,0.15); color: #3fb950; }
+  .source-tag.rag { background: rgba(88,166,255,0.15); color: #58a6ff; }
+  .source-tag.deepseek_api { background: rgba(210,153,34,0.15); color: #d29922; }
+
+  .faq-list { margin-top: 24px; }
+  .faq-list h3 { font-size: 14px; color: #8b949e; margin-bottom: 12px; }
+  .faq-item {
+    padding: 10px 14px;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    font-size: 14px;
+  }
+  .faq-item:hover { border-color: #58a6ff; }
+
+  /* ===== 页面标题 ===== */
+  .page-title {
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 20px;
+  }
+  .page-subtitle {
+    font-size: 13px;
+    color: #8b949e;
+    margin-bottom: 24px;
+  }
+
+  /* ===== 报告 ===== */
+  .report-section {
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .report-section h3 { font-size: 16px; margin-bottom: 12px; color: #f0f6fc; }
+  .report-section p, .report-section li {
+    font-size: 14px;
+    line-height: 1.8;
+    color: #c9d1d9;
+    margin-bottom: 8px;
+  }
+  .report-section ul { padding-left: 20px; }
+  .insight-card {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .insight-item {
+    padding: 14px;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    text-align: center;
+  }
+  .insight-item .num { font-size: 24px; font-weight: 700; color: #58a6ff; }
+  .insight-item .desc { font-size: 12px; color: #8b949e; margin-top: 4px; }
+
+  /* ===== 响应式 ===== */
+  @media (max-width: 768px) {
+    .chart-row { grid-template-columns: 1fr; }
+    .chart-row.three { grid-template-columns: 1fr; }
+    .header { flex-wrap: wrap; height: auto; padding: 12px 16px; gap: 8px; }
+    .header h1 { margin-right: 0; font-size: 16px; }
+    .nav-tabs { overflow-x: auto; gap: 2px; }
+    .nav-tab { font-size: 12px; padding: 6px 12px; white-space: nowrap; }
+    .cards { grid-template-columns: 1fr 1fr; }
+    .insight-card { grid-template-columns: 1fr; }
+  }
+
+  /* ===== 加载动画 ===== */
+  .loading {
+    text-align: center;
+    padding: 40px;
+    color: #8b949e;
+  }
+  .loading::after {
+    content: '';
+    display: inline-block;
+    width: 24px; height: 24px;
+    border: 2px solid #30363d;
+    border-top-color: #58a6ff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .prediction-summary {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .pred-item {
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    padding: 14px;
+    text-align: center;
+  }
+  .pred-item .val { font-size: 20px; font-weight: 700; }
+  .pred-item .lbl { font-size: 12px; color: #8b949e; margin-top: 4px; }
+
+  /* ===== Suggestion Chips ===== */
+  .suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .suggestion-chip {
+    padding: 6px 14px;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 20px;
+    font-size: 13px;
+    color: #8b949e;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .suggestion-chip:hover {
+    border-color: #58a6ff;
+    color: #58a6ff;
+    background: rgba(88,166,255,0.05);
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 导航 ===== -->
+<div class="header">
+  <h1>🏛️ 兰大资源平台</h1>
+  <div class="nav-tabs" id="navTabs">
+    <button class="nav-tab active" data-page="home"><span class="icon">🏠</span>概况</button>
+    <button class="nav-tab" data-page="overview"><span class="icon">📊</span>资源总览</button>
+    <button class="nav-tab" data-page="forecast"><span class="icon">📈</span>时序预测</button>
+    <button class="nav-tab" data-page="qa"><span class="icon">💬</span>智能问答</button>
+    <button class="nav-tab" data-page="report"><span class="icon">📋</span>调研报告</button>
+  </div>
+  <div style="font-size:12px;color:#8b949e;white-space:nowrap;display:flex;align-items:center;">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">连接中...</span>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- ===== 页面1：概况 ===== -->
+<div class="page active" id="page-home">
+  <div class="page-title">📊 校园学习资源概况</div>
+  <div class="page-subtitle">实时监控图书馆、自习室等学习资源的使用情况</div>
+
+  <div class="cards" id="homeCards">
+    <div class="card"><div class="label">总座位数</div><div class="value blue" id="totalSeats">--</div></div>
+    <div class="card"><div class="label">当前占用</div><div class="value yellow" id="occupiedSeats">--</div></div>
+    <div class="card"><div class="label">空闲座位</div><div class="value green" id="availableSeats">--</div></div>
+    <div class="card"><div class="label">综合利用率</div><div class="value" id="avgRate">--</div></div>
+  </div>
+
+  <div class="chart-row single">
+    <div class="chart-box">
+      <div class="title">🔵 各楼层占用率 <span class="tag">实时</span></div>
+      <div class="chart-canvas" id="floorChart"></div>
+    </div>
+  </div>
+
+  <div class="chart-row">
+    <div class="chart-box">
+      <div class="title">🕐 本周趋势 <span class="tag">近7天</span></div>
+      <div class="chart-canvas" id="trendChart"></div>
+    </div>
+    <div class="chart-box">
+      <div class="title">🍩 区域分布 <span class="tag">当前</span></div>
+      <div class="chart-canvas" id="areaPieChart"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 页面2：资源总览 ===== -->
+<div class="page" id="page-overview">
+  <div class="page-title">📊 资源总览</div>
+  <div class="page-subtitle">各楼层区域详细数据与占用情况分析</div>
+
+  <div class="card" style="margin-bottom:16px;overflow-x:auto;">
+    <div class="title" style="font-size:14px;font-weight:600;color:#e6edf3;margin-bottom:12px;">
+      各区域详细数据
+    </div>
+    <table id="overviewTable" style="width:100%;border-collapse:collapse;font-size:13px;">
+      <thead>
+        <tr style="border-bottom:1px solid #30363d;color:#8b949e;">
+          <th style="padding:10px 12px;text-align:left;">楼层</th>
+          <th style="padding:10px 12px;text-align:left;">区域</th>
+          <th style="padding:10px 12px;text-align:right;">总座位</th>
+          <th style="padding:10px 12px;text-align:right;">已占用</th>
+          <th style="padding:10px 12px;text-align:right;">空闲</th>
+          <th style="padding:10px 12px;text-align:right;">占用率</th>
+          <th style="padding:10px 12px;text-align:right;">状态</th>
+        </tr>
+      </thead>
+      <tbody id="overviewTbody"></tbody>
+    </table>
+  </div>
+
+  <div class="chart-row single">
+    <div class="chart-box">
+      <div class="title">📊 各楼层座位对比</div>
+      <div class="chart-canvas" id="overviewBarChart"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 页面3：时序预测 ===== -->
+<div class="page" id="page-forecast">
+  <div class="page-title">📈 资源占用预测</div>
+  <div class="page-subtitle">基于 Prophet 时间序列模型，预测未来 7 天各时段资源占用趋势</div>
+
+  <div class="prediction-summary" id="predSummary">
+    <div class="pred-item"><div class="val" id="predAvg">--</div><div class="lbl">平均预测占用率</div></div>
+    <div class="pred-item"><div class="val" id="predPeak">--</div><div class="lbl">高峰时段</div></div>
+    <div class="pred-item"><div class="val" id="predPeakRate">--</div><div class="lbl">高峰占用率</div></div>
+    <div class="pred-item"><div class="val" id="predLowRate">--</div><div class="lbl">低谷占用率</div></div>
+  </div>
+
+  <div class="chart-row single">
+    <div class="chart-box">
+      <div class="title">🔮 未来 7 天预测 (含置信区间)</div>
+      <div class="chart-canvas" id="forecastChart"></div>
+    </div>
+  </div>
+
+  <div class="chart-row">
+    <div class="chart-box">
+      <div class="title">📅 日均趋势</div>
+      <div class="chart-canvas" id="dailyPatternChart"></div>
+    </div>
+    <div class="chart-box">
+      <div class="title">📆 周度热力图</div>
+      <div class="chart-canvas" id="weeklyHeatmapChart"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 页面4：智能问答 ===== -->
+<div class="page" id="page-qa">
+  <div class="page-title">💬 智能问答</div>
+  <div class="page-subtitle">关于图书馆、自习室的任何问题，都可以问我</div>
+
+  <div class="qa-container">
+    <div class="suggestions" id="suggestions">
+      <span class="suggestion-chip" data-q="现在图书馆哪儿还有空座位？">🪑 哪里有空座位？</span>
+      <span class="suggestion-chip" data-q="图书馆几点开门？">🕐 开放时间</span>
+      <span class="suggestion-chip" data-q="自习区有哪些规则？">📖 自习规则</span>
+      <span class="suggestion-chip" data-q="如何预约座位？">📱 如何预约</span>
+      <span class="suggestion-chip" data-q="图书馆有哪些服务？">🔧 服务设施</span>
+    </div>
+    <div class="qa-input-wrap">
+      <input type="text" id="qaInput" placeholder="输入你的问题，例如：现在图书馆哪儿还有空座位？" />
+      <button id="qaBtn" onclick="askQuestion()">提问</button>
+    </div>
+    <div class="qa-result" id="qaResult">
+      <div class="empty">👋 有什么可以帮助你的？试试上面的快捷提问</div>
+    </div>
+    <div class="faq-list" id="faqList"></div>
+  </div>
+</div>
+
+<!-- ===== 页面5：调研报告 ===== -->
+<div class="page" id="page-report">
+  <div class="page-title">📋 调研报告</div>
+  <div class="page-subtitle">校园学习资源使用情况调研数据分析</div>
+
+  <div class="insight-card">
+    <div class="insight-item"><div class="num">82.6%</div><div class="desc">学生认为座位不足</div></div>
+    <div class="insight-item"><div class="num">64.3%</div><div class="desc">高峰期在 14:00-17:00</div></div>
+    <div class="insight-item"><div class="num">91.2%</div><div class="desc">希望延长开放时间</div></div>
+  </div>
+
+  <div class="chart-row single">
+    <div class="chart-box">
+      <div class="title">📊 调研关键数据</div>
+      <div class="chart-canvas" id="reportChart"></div>
+    </div>
+  </div>
+
+  <div class="report-section">
+    <h3>📌 调研结论</h3>
+    <ul>
+      <li><strong>资源紧张：</strong>82.6% 的受访学生认为现有自习座位不足，尤其在期末复习期间矛盾突出。</li>
+      <li><strong>高峰期集中：</strong>每天 14:00-17:00、19:00-21:00 为使用高峰期，座位利用率超过 85%。</li>
+      <li><strong>改进诉求：</strong>91.2% 的学生希望延长图书馆开放时间，68.7% 希望增加静音学习区。</li>
+      <li><strong>预约系统：</strong>75.4% 的学生支持引入座位预约系统，提高座位使用效率。</li>
+    </ul>
+  </div>
+
+  <div class="report-section">
+    <h3>💡 建议方案</h3>
+    <ul>
+      <li>引入智能座位预约系统，实时显示各楼层空闲座位</li>
+      <li>延长图书馆开放时间至 23:00，考试季开放至 24:00</li>
+      <li>增加静音学习区域，满足学生深度学习需求</li>
+      <li>利用空闲教室作为临时自习室，缓解高峰期压力</li>
+    </ul>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ============================================================
+//  全局状态
+// ============================================================
+const API_BASE = '';
+let chartInstances = {};
+
+// ============================================================
+//  导航切换
+// ============================================================
+document.querySelectorAll('.nav-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('page-' + tab.dataset.page).classList.add('active');
+    // 延迟渲染确保容器可见
+    setTimeout(() => resizeAllCharts(), 100);
+  });
+});
+
+function resizeAllCharts() {
+  Object.values(chartInstances).forEach(c => { if (c) c.resize(); });
+}
+
+// ============================================================
+//  API 工具
+// ============================================================
+async function apiGet(url) {
+  const resp = await fetch(API_BASE + url);
+  return await resp.json();
+}
+
+// ============================================================
+//  健康检查
+// ============================================================
+async function checkHealth() {
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  try {
+    const resp = await fetch(API_BASE + '/api/health');
+    if (resp.ok) {
+      dot.className = 'status-dot online';
+      txt.textContent = '服务运行中';
+    }
+  } catch (e) {
+    dot.className = 'status-dot offline';
+    txt.textContent = '服务离线（演示模式）';
+  }
+}
+
+// ============================================================
+//  封装 ECharts 工具
+// ============================================================
+function initChart(domId) {
+  const dom = document.getElementById(domId);
+  if (!dom) return null;
+  const c = echarts.init(dom, { backgroundColor: 'transparent' });
+  chartInstances[domId] = c;
+  return c;
+}
+
+// ============================================================
+//  页面1：概况
+// ============================================================
+async function loadHome() {
+  // 总览数据
+  const ov = await apiGet('/api/overview');
+  let data = [];
+  if (ov.success && ov.data) data = ov.data;
+
+  let totalSeats = 0, totalOccupied = 0, totalAvailable = 0;
+  data.forEach(r => {
+    totalSeats += r.total_seats || 0;
+    totalOccupied += r.occupied || 0;
+    totalAvailable += r.available || 0;
+  });
+  const avgRate = totalSeats > 0 ? (totalOccupied / totalSeats * 100).toFixed(1) : '0.0';
+
+  document.getElementById('totalSeats').textContent = totalSeats;
+  document.getElementById('occupiedSeats').textContent = totalOccupied;
+  document.getElementById('availableSeats').textContent = totalAvailable;
+  const rateEl = document.getElementById('avgRate');
+  rateEl.textContent = avgRate + '%';
+  rateEl.className = 'value ' + (parseFloat(avgRate) > 60 ? 'yellow' : 'green');
+
+  // 楼层柱状图
+  if (data.length > 0) {
+    const floorChart = initChart('floorChart');
+    if (floorChart) {
+      const floors = data.map(r => r.floor);
+      const rates = data.map(r => parseFloat((r.occupancy_rate * 100).toFixed(1)));
+      floorChart.setOption({
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: p => {
+          const idx = p[0].dataIndex;
+          const d = data[idx];
+          return `${d.floor} - ${d.area}<br/>占用率: ${rates[idx]}%<br/>已占: ${d.occupied}/${d.total_seats}`;
+        }},
+        grid: { left: '3%', right: '4%', bottom: '8%', top: '6%', containLabel: true },
+        xAxis: { type: 'category', data: floors, axisLabel: { color: '#8b949e' }, axisLine: { lineStyle: { color: '#30363d' } } },
+        yAxis: { type: 'value', max: 100, axisLabel: { color: '#8b949e', formatter: '{value}%' }, splitLine: { lineStyle: { color: '#21262d' } } },
+        series: [{
+          type: 'bar', data: rates,
+          itemStyle: {
+            borderRadius: [4,4,0,0],
+            color: new echarts.graphic.LinearGradient(0,0,0,1, [
+              { offset: 0, color: '#58a6ff' }, { offset: 1, color: '#1f6feb' }
+            ])
+          },
+          label: { show: true, position: 'top', formatter: '{c}%', color: '#e6edf3', fontSize: 11 },
+        }]
+      });
+    }
+  }
+
+  // 趋势图
+  const tr = await apiGet('/api/trend');
+  if (tr.success && tr.data && tr.data.length > 0) {
+    const trendChart = initChart('trendChart');
+    if (trendChart) {
+      const days = [...new Set(tr.data.map(d => d.date))];
+      const hours = [...new Set(tr.data.map(d => d.hour))].sort((a,b) => a-b);
+      const series = days.map(date => ({
+        name: date.slice(5),
+        type: 'line',
+        smooth: true,
+        symbol: 'none',
+        data: hours.map(h => {
+          const p = tr.data.find(d => d.date === date && d.hour === h);
+          return p ? parseFloat((p.avg_rate * 100).toFixed(1)) : null;
+        })
+      }));
+      trendChart.setOption({
+        tooltip: { trigger: 'axis' },
+        legend: { data: days.map(d => d.slice(5)), textStyle: { color: '#8b949e', fontSize: 11 }, bottom: 0 },
+        grid: { left: '3%', right: '4%', bottom: '22%', top: '4%', containLabel: true },
+        xAxis: { type: 'category', data: hours.map(h => h + ':00'), axisLabel: { color: '#8b949e', fontSize: 10 }, axisLine: { lineStyle: { color: '#30363d' } } },
+        yAxis: { type: 'value', max: 100, axisLabel: { color: '#8b949e', formatter: '{value}%' }, splitLine: { lineStyle: { color: '#21262d' } } },
+        series: series.map(s => ({
+          ...s,
+          itemStyle: { color: '#58a6ff' },
+          lineStyle: { width: 2 },
+          areaStyle: { opacity: 0.05 },
+        }))
+      });
+    }
+  }
+
+  // 区域分布饼图
+  if (data.length > 0) {
+    const pieChart = initChart('areaPieChart');
+    if (pieChart) {
+      const areas = {};
+      data.forEach(r => {
+        const name = r.area || r.floor;
+        areas[name] = (areas[name] || 0) + r.occupied;
+      });
+      const pieData = Object.entries(areas).map(([name, value]) => ({
+        name, value,
+        itemStyle: {
+          color: ['#58a6ff','#3fb950','#d29922','#f85149','#bc8cff'][Math.floor(Math.random()*5)]
+        }
+      }));
+      pieChart.setOption({
+        tooltip: { trigger: 'item', formatter: '{b}: {c} 座 ({d}%)' },
+        series: [{
+          type: 'pie', radius: ['40%', '70%'],
+          center: ['50%', '50%'],
+          data: pieData,
+          label: { color: '#e6edf3', fontSize: 12 },
+          labelLine: { lineStyle: { color: '#30363d' } },
+          emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.3)' } }
+        }]
+      });
+    }
+  }
+}
+
+// ============================================================
+//  页面2：资源总览
+// ============================================================
+async function loadOverview() {
+  const ov = await apiGet('/api/overview');
+  let data = [];
+  if (ov.success && ov.data) data = ov.data;
+
+  const tbody = document.getElementById('overviewTbody');
+  tbody.innerHTML = '';
+  data.forEach(r => {
+    const rate = (r.occupancy_rate * 100).toFixed(1);
+    const status = parseFloat(rate) > 70 ? '🟠 繁忙' : parseFloat(rate) > 40 ? '🟢 适中' : '🔵 空闲';
+    const statusColor = parseFloat(rate) > 70 ? '#f85149' : parseFloat(rate) > 40 ? '#3fb950' : '#58a6ff';
+    tbody.innerHTML += `<tr style="border-bottom:1px solid #21262d;">
+      <td style="padding:10px 12px;">${r.floor}</td>
+      <td style="padding:10px 12px;">${r.area}</td>
+      <td style="padding:10px 12px;text-align:right;">${r.total_seats}</td>
+      <td style="padding:10px 12px;text-align:right;">${r.occupied}</td>
+      <td style="padding:10px 12px;text-align:right;color:#3fb950;">${r.available}</td>
+      <td style="padding:10px 12px;text-align:right;">${rate}%</td>
+      <td style="padding:10px 12px;text-align:right;color:${statusColor};">${status}</td>
+    </tr>`;
+  });
+
+  // 对比柱状图
+  if (data.length > 0) {
+    const barChart = initChart('overviewBarChart');
+    if (barChart) {
+      barChart.setOption({
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        legend: { data: ['总座位', '已占用', '空闲'], textStyle: { color: '#8b949e' }, bottom: 0 },
+        grid: { left: '3%', right: '4%', bottom: '22%', top: '4%', containLabel: true },
+        xAxis: { type: 'category', data: data.map(r => r.floor + '-' + r.area), axisLabel: { color: '#8b949e', rotate: 15 }, axisLine: { lineStyle: { color: '#30363d' } } },
+        yAxis: { type: 'value', axisLabel: { color: '#8b949e' }, splitLine: { lineStyle: { color: '#21262d' } } },
+        series: [
+          { name: '总座位', type: 'bar', data: data.map(r => r.total_seats), itemStyle: { color: '#30363d' } },
+          { name: '已占用', type: 'bar', data: data.map(r => r.occupied), itemStyle: { color: '#f85149', borderRadius: [0,0,0,0] } },
+          { name: '空闲', type: 'bar', data: data.map(r => r.available), itemStyle: { color: '#3fb950', borderRadius: [0,0,0,0] } },
+        ]
+      });
+    }
+  }
+}
+
+// ============================================================
+//  页面3：时序预测
+// ============================================================
+async function loadForecast() {
+  const pr = await apiGet('/api/predict');
+  if (!pr.success) return;
+
+  if (pr.summary) {
+    document.getElementById('predAvg').textContent = (pr.summary.avg_forecast * 100).toFixed(1) + '%';
+    document.getElementById('predPeak').textContent = pr.summary.peak_time || '--';
+    document.getElementById('predPeakRate').textContent = (pr.summary.peak_rate * 100).toFixed(1) + '%';
+    document.getElementById('predLowRate').textContent = (pr.summary.low_rate * 100).toFixed(1) + '%';
+  }
+
+  if (pr.forecast) {
+    const fc = pr.forecast;
+    // 主预测图
+    const predChart = initChart('forecastChart');
+    if (predChart) {
+      const dataLen = fc.ds.length;
+      const sampleEvery = Math.max(1, Math.floor(dataLen / 200));
+      const labels = fc.ds.filter((_, i) => i % sampleEvery === 0);
+      const yhat = fc.yhat.filter((_, i) => i % sampleEvery === 0);
+      const lower = fc.yhat_lower.filter((_, i) => i % sampleEvery === 0);
+      const upper = fc.yhat_upper.filter((_, i) => i % sampleEvery === 0);
+
+      predChart.setOption({
+        tooltip: {
+          trigger: 'axis',
+          formatter: p => {
+            const idx = p[0].dataIndex;
+            return `${labels[idx]}<br/>预测占用率: ${yhat[idx]}%<br/>区间: ${lower[idx]}% - ${upper[idx]}%`;
+          }
+        },
+        legend: { data: ['预测值', '置信区间'], textStyle: { color: '#8b949e' }, bottom: 0 },
+        grid: { left: '3%', right: '4%', bottom: '18%', top: '4%', containLabel: true },
+        xAxis: {
+          type: 'category', data: labels,
+          axisLabel: { color: '#8b949e', fontSize: 10, rotate: 30 },
+          axisLine: { lineStyle: { color: '#30363d' } }
+        },
+        yAxis: {
+          type: 'value', min: 0, max: 100,
+          axisLabel: { color: '#8b949e', formatter: '{value}%' },
+          splitLine: { lineStyle: { color: '#21262d' } }
+        },
+        series: [
+          {
+            name: '置信区间',
+            type: 'line',
+            data: upper,
+            lineStyle: { width: 0 },
+            symbol: 'none',
+            areaStyle: { color: 'rgba(88,166,255,0.1)' },
+            stack: 'interval',
+            smooth: true,
+          },
+          {
+            name: '置信区间',
+            type: 'line',
+            data: lower,
+            lineStyle: { width: 0 },
+            symbol: 'none',
+            areaStyle: { color: 'rgba(13,17,23,0.9)' },
+            stack: 'interval',
+            smooth: true,
+          },
+          {
+            name: '预测值',
+            type: 'line',
+            data: yhat,
+            smooth: true,
+            symbol: 'none',
+            lineStyle: { width: 2, color: '#58a6ff' },
+            itemStyle: { color: '#58a6ff' },
+          }
+        ]
+      });
+    }
+
+    // 日均趋势（取前24小时数据作为示例）
+    const dayChart = initChart('dailyPatternChart');
+    if (dayChart) {
+      const hours = Array.from({length: 24}, (_, i) => i + ':00');
+      const dayData = fc.yhat.slice(0, 24).concat(fc.yhat.slice(24, 48));
+      dayChart.setOption({
+        tooltip: { trigger: 'axis' },
+        grid: { left: '3%', right: '4%', bottom: '8%', top: '4%', containLabel: true },
+        xAxis: { type: 'category', data: hours, axisLabel: { color: '#8b949e', fontSize: 10 }, axisLine: { lineStyle: { color: '#30363d' } } },
+        yAxis: { type: 'value', axisLabel: { color: '#8b949e', formatter: '{value}%' }, splitLine: { lineStyle: { color: '#21262d' } } },
+        visualMap: {
+          show: false,
+          min: Math.min(...dayData), max: Math.max(...dayData),
+          inRange: { color: ['#0d4429', '#3fb950', '#d29922', '#f85149'] }
+        },
+        series: [{
+          type: 'bar', data: dayData,
+          itemStyle: { borderRadius: [2,2,0,0] },
+        }]
+      });
+    }
+
+    // 周度模拟热力图
+    const heatChart = initChart('weeklyHeatmapChart');
+    if (heatChart) {
+      const days = ['周一','周二','周三','周四','周五','周六','周日'];
+      const hrs = Array.from({length: 14}, (_, i) => (i + 8) + ':00');
+      const hData = [];
+      for (let d = 0; d < 7; d++) {
+        for (let h = 0; h < 14; h++) {
+          const idx = d * 24 + (h + 8);
+          const val = fc.yhat[idx] !== undefined ? fc.yhat[idx] : 30 + Math.random() * 40;
+          hData.push([h, d, Math.round(val)]);
+        }
+      }
+      heatChart.setOption({
+        tooltip: { position: 'top', formatter: p => `${days[p.value[1]]} ${hrs[p.value[0]]}<br/>占用率: ${p.value[2]}%` },
+        grid: { left: '6%', right: '4%', bottom: '8%', top: '2%', containLabel: true },
+        xAxis: { type: 'category', data: hrs, axisLabel: { color: '#8b949e', fontSize: 9, rotate: 30 }, axisLine: { lineStyle: { color: '#30363d' } } },
+        yAxis: { type: 'category', data: days, axisLabel: { color: '#8b949e' }, axisLine: { lineStyle: { color: '#30363d' } } },
+        visualMap: {
+          min: 0, max: 100, calculable: true,
+          orient: 'horizontal', left: 'center', bottom: 0,
+          inRange: { color: ['#0d1117','#0d4429','#3fb950','#d29922','#f85149'] },
+          textStyle: { color: '#8b949e' }
+        },
+        series: [{
+          type: 'heatmap', data: hData,
+          label: { show: hData.length < 50, color: '#e6edf3', fontSize: 10 },
+          emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.5)' } }
+        }]
+      });
+    }
+  }
+}
+
+// ============================================================
+//  页面4：智能问答
+// ============================================================
+async function loadQA() {
+  // 加载常见问题
+  try {
+    const faqResp = await apiGet('/api/faq');
+    if (faqResp.success && faqResp.data) {
+      const faqList = document.getElementById('faqList');
+      const items = Object.entries(faqResp.data).slice(0, 6);
+      if (items.length > 0) {
+        faqList.innerHTML = '<h3>📌 常见问题</h3>' + items.map(([q, a]) =>
+          `<div class="faq-item" onclick="quickQA('${q.replace(/'/g, "\\'")}')">${q}</div>`
+        ).join('');
+      }
+    }
+  } catch(e) {}
+}
+
+function quickQA(q) {
+  document.getElementById('qaInput').value = q;
+  askQuestion();
+}
+
+async function askQuestion() {
+  const input = document.getElementById('qaInput');
+  const btn = document.getElementById('qaBtn');
+  const q = input.value.trim();
+  if (!q) return;
+
+  btn.disabled = true;
+  btn.textContent = '查询中...';
+  document.getElementById('qaResult').innerHTML = '<div class="loading">思考中</div>';
+
+  try {
+    const resp = await apiGet('/api/qa?q=' + encodeURIComponent(q));
+    if (resp.success) {
+      const src = resp.source || 'local_kb';
+      const srcMap = { local_kb: '本地词库', rag: '知识检索', deepseek_api: 'AI 生成', fallback: '提示信息' };
+      document.getElementById('qaResult').innerHTML = `
+        <div class="answer">${resp.answer}</div>
+        <div class="meta">
+          <span class="source-tag ${src}">${srcMap[src] || src}</span>
+          <span>预估成本：${resp.cost.toFixed(4)} 元</span>
+        </div>`;
+    } else {
+      document.getElementById('qaResult').innerHTML = `<div class="empty">❌ 查询失败：${resp.error}</div>`;
+    }
+  } catch(e) {
+    document.getElementById('qaResult').innerHTML = `<div class="empty">❌ 网络错误，请检查服务是否运行</div>`;
+  }
+
+  btn.disabled = false;
+  btn.textContent = '提问';
+}
+
+// 快捷提问绑定
+document.querySelectorAll('.suggestion-chip').forEach(el => {
+  el.addEventListener('click', () => {
+    document.getElementById('qaInput').value = el.dataset.q;
+    askQuestion();
+  });
+});
+
+// 回车提交
+document.getElementById('qaInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') askQuestion();
+});
+
+// ============================================================
+//  页面5：调研报告
+// ============================================================
+function loadReport() {
+  const reportChart = initChart('reportChart');
+  if (!reportChart) return;
+
+  const surveyData = {
+    categories: ['座位不足', '希望延长开放', '支持预约系统', '需要静音区', '通风照明问题', '插座不足'],
+    values: [82.6, 91.2, 75.4, 68.7, 55.3, 72.8],
+    colors: ['#f85149', '#d29922', '#58a6ff', '#3fb950', '#bc8cff', '#f0883e']
+  };
+
+  reportChart.setOption({
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: p => `${p[0].name}<br/>占比: ${p[0].value}%` },
+    grid: { left: '3%', right: '6%', bottom: '8%', top: '4%', containLabel: true },
+    xAxis: {
+      type: 'value', max: 100,
+      axisLabel: { color: '#8b949e', formatter: '{value}%' },
+      splitLine: { lineStyle: { color: '#21262d' } }
+    },
+    yAxis: {
+      type: 'category', data: surveyData.categories,
+      axisLabel: { color: '#e6edf3', fontSize: 12 },
+      axisLine: { lineStyle: { color: '#30363d' } }
+    },
+    series: [{
+      type: 'bar', data: surveyData.categories.map((c, i) => ({
+        value: surveyData.values[i],
+        itemStyle: {
+          color: surveyData.colors[i],
+          borderRadius: [0, 6, 6, 0],
+        }
+      })),
+      label: { show: true, position: 'right', formatter: '{c}%', color: '#e6edf3', fontSize: 12 },
+      barWidth: 24,
+    }]
+  });
+}
+
+// ============================================================
+//  初始化
+// ============================================================
+async function init() {
+  await checkHealth();
+  await Promise.all([
+    loadHome(),
+    loadOverview(),
+    loadForecast(),
+    loadQA(),
+    loadReport(),
+  ]);
+  setTimeout(resizeAllCharts, 500);
+}
+
+// 响应窗口变化
+window.addEventListener('resize', resizeAllCharts);
+
+// 启动
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

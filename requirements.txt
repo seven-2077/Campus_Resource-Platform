@@ -1,0 +1,14 @@
+flask>=2.3.0
+flask-cors>=4.0.0
+pandas>=1.5.0
+numpy>=1.24.0
+requests>=2.28.0
+beautifulsoup4>=4.11.0
+lxml>=4.9.0
+prophet>=1.1.0
+sentence-transformers>=2.2.0
+chromadb>=0.4.0
+jieba>=0.42.0
+apscheduler>=3.10.0
+python-dotenv>=1.0.0
+gunicorn>=20.1.0
